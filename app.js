@@ -8,7 +8,7 @@ const tabs=[['home','Home',''],['program','Program','Order of events'],['menu','
 $('#nav').innerHTML=tabs.map(([id,label])=>`<button class="nav-item" data-go="${id}"><span class="nav-icon">${svg(id)}</span><span>${label}</span></button>`).join('');
 $('#quick').innerHTML=tabs.slice(1).map(([id,label,desc])=>`<button class="quick-card" data-go="${id}"><span class="quick-icon">${svg(id)}</span><h3>${label}${svg('chevronRight')}</h3><p>${desc}</p></button>`).join('');
 document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=svg(e.dataset.icon));$('#share').innerHTML=svg('share');
-let current='';function show(id,focus=false){if(!tabs.some(t=>t[0]===id))id='home';if(current===id)return;current=id;document.querySelectorAll('.page').forEach(e=>{e.hidden=e.id!==id;e.classList.toggle('active',e.id===id)});document.querySelectorAll('.nav-item').forEach(b=>{let selected=b.dataset.go===id;b.classList.toggle('active',selected);if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});window.scrollTo({top:0,behavior:"instant"});if(focus)$('#main').focus({preventScroll:true});}
+let current='';function show(id,focus=false){if(!tabs.some(t=>t[0]===id))id='home';if(current===id)return;current=id;document.querySelectorAll('.page').forEach(e=>{e.hidden=e.id!==id;e.classList.toggle('active',e.id===id)});document.querySelectorAll('.nav-item').forEach(b=>{let selected=b.dataset.go===id;b.classList.toggle('active',selected);if(selected)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});window.scrollTo({top:0,behavior:"instant"});if(focus)$('#main').focus({preventScroll:true});document.dispatchEvent(new CustomEvent('program:pagechange',{detail:id}));}
 function go(id){if(location.hash!==`#${id}`)location.hash=id;show(id,true)}document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});window.addEventListener('hashchange',()=>show(location.hash.slice(1),true));show(location.hash.slice(1)||'home');
 $('#timeline').innerHTML=DATA.program.map(([t,title,desc,kind])=>`<article class="timeline-row"><time class="timeline-time">${esc(t)}</time><div class="timeline-track"><span class="timeline-dot"></span></div><div class="timeline-card"><span class="kind">${esc(kind)}</span><h3>${esc(title)}</h3>${desc?`<p>${esc(desc)}</p>`:''}</div></article>`).join('');
 $('#menu-list').innerHTML=DATA.menu.map((m,i)=>`<article class="menu-card"><span class="eyebrow">0${i+1} / ${esc(m.sub)}</span><h2>${esc(m.title)}</h2>${m.items.map(x=>`<div class="menu-item">${esc(x)}</div>`).join('')}</article>`).join('');
@@ -20,53 +20,91 @@ $('#photo-count').textContent=`${DATA.photos.length} photos`;$('#gallery-grid').
 const light=$('#lightbox');let photo=0,timer=null,lastFocus=null;function renderPhoto(){const n=DATA.photos[photo];$('#full-photo').src=asset(n);$('#full-photo').alt=`Birthday portrait ${photo+1}`;$('#light-counter').textContent=`${photo+1} / ${DATA.photos.length}`;}function move(d){photo=(photo+d+DATA.photos.length)%DATA.photos.length;renderPhoto()}function play(on){if(timer)clearInterval(timer);timer=on?setInterval(()=>move(1),3500):null;$('#play-toggle').innerHTML=`${svg(timer?'pause':'play')} ${timer?'Pause':'Play'} Slideshow`;}function openPhoto(i,auto=false){lastFocus=document.activeElement;photo=i;renderPhoto();if(!light.open)light.showModal();document.body.style.overflow='hidden';play(auto);$('#close-light').focus()}function closePhoto(){if(light.open)light.close()}light.addEventListener('close',()=>{play(false);document.body.style.overflow='';lastFocus?.focus()});$('#gallery-grid').addEventListener('click',e=>{let b=e.target.closest('[data-photo]');if(b)openPhoto(+b.dataset.photo)});$('#slideshow').addEventListener('click',()=>openPhoto(0,true));$('#prev-photo').addEventListener('click',()=>move(-1));$('#next-photo').addEventListener('click',()=>move(1));$('#close-light').addEventListener('click',closePhoto);$('#play-toggle').addEventListener('click',()=>play(!timer));document.addEventListener('keydown',e=>{if(light.open){if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)}});let startX=0;$('#full-photo').addEventListener('touchstart',e=>startX=e.changedTouches[0].screenX,{passive:true});$('#full-photo').addEventListener('touchend',e=>{let dx=e.changedTouches[0].screenX-startX;if(Math.abs(dx)>50)move(dx>0?-1:1)},{passive:true});
 let toastTimer;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.hidden=true,3200)}$('#share').addEventListener('click',async()=>{if(location.protocol==='file:'){toast('Upload the website to hosting first to share a public link.');return}const url=location.href.split('#')[0];try{if(navigator.share){await navigator.share({title:'One Love — Pauline at 65',url});}else if(navigator.clipboard){await navigator.clipboard.writeText(url);toast('Program link copied.')}else{window.prompt('Copy the program link:',url)}}catch(e){if(e.name!=='AbortError')window.prompt('Copy the program link:',url)}});
 
-
-/* Reveal individual items as guests scroll. No framework required. */
+/* Deep scroll reveal: keep content hidden until it reaches the viewing zone. */
 (() => {
-  if (!('IntersectionObserver' in window)) return;
-  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  if (motion.matches) return;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const targets = [
-    '.hero', '.welcome', '.quick-card', '.venue', '.closing',
-    '.page-intro', '.summary-strip', '.timeline-row',
-    '.menu-banner', '.menu-card', '.menu-item',
-    '.search-card', '.table-heading', '.table-button',
-    '.gallery-feature', '.gallery-heading', '.photo-button',
-    '.footnote', '.creator-credit'
+    '.hero-photo', '.hero-copy', '.welcome', '.quick-card', '.venue', '.closing',
+    '.page-intro', '.summary-strip', '.timeline-row', '.menu-banner',
+    '.menu-card', '.menu-item', '.search-card', '.table-heading', '.table-button',
+    '.gallery-feature', '.gallery-heading', '.photo-button', '.footnote',
+    '.creator-inner', '.photo-credit'
   ].join(',');
-  const observer = new IntersectionObserver(entries => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      reveal(entry.target);
-    }
-  }, { threshold: 0, rootMargin: '0px 0px -24px 0px' });
-  function reveal(el) {
-    if (!el.classList.contains('is-pending')) return;
-    el.classList.remove('is-pending');
-    el.classList.add('is-revealed');
-    observer.unobserve(el);
-    el.addEventListener('animationend', () => el.classList.remove('is-revealed'), {once:true});
+  let pending = [], frame = 0, startTimer = 0, startY = 0, hasScrolled = false;
+  let ready = false;
+  function clear() {
+    cancelAnimationFrame(frame); frame = 0; clearTimeout(startTimer);
+    document.querySelectorAll('.scroll-reveal').forEach(el => {
+      el.classList.remove('is-pending', 'is-revealed');
+      el.style.removeProperty('--reveal-delay');
+    });
+    pending = []; ready = false;
   }
-  // Keep nested items independently animated without a parent fade masking them.
-  document.querySelectorAll(targets).forEach(el => {
-    if (el.matches('.menu-card') && el.querySelector('.menu-item')) return;
-    el.classList.add('scroll-reveal', 'is-pending');
-    observer.observe(el);
-  });
-  // Keyboard navigation must never leave a focused control invisible.
+  function reveal(el, delay = 0, instant = false) {
+    if (!el.classList.contains('is-pending')) return;
+    el.style.setProperty('--reveal-delay', `${delay}ms`);
+    el.classList.remove('is-pending');
+    if (!instant) el.classList.add('is-revealed');
+  }
+  function scan() {
+    frame = 0;
+    if (!ready || motion.matches) return;
+    const vh = window.innerHeight;
+    const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+    const bottom = Math.min(vh, nav.top);
+    const top = document.querySelector('.topbar').getBoundingClientRect().bottom;
+    const remaining = document.documentElement.scrollHeight - vh - window.scrollY;
+    // Initially reveal only the first portion of a page. After a scroll, wait
+    // until the item is well inside the usable screen, not at its bottom edge.
+    const cutoff = remaining <= 8 ? bottom : top + (bottom - top) * (hasScrolled ? .63 : .26);
+    const eligible = pending.filter(el => el.classList.contains('is-pending'))
+      .map(el => ({el, r: el.getBoundingClientRect()}))
+      .filter(({r}) => r.height > 0 && r.top <= cutoff + 1)
+      .sort((a,b) => a.r.top - b.r.top || a.r.left - b.r.left);
+    let i = 0;
+    for (const {el,r} of eligible) {
+      // Items already passed during a quick swipe should not animate offscreen.
+      const instant = r.bottom <= top;
+      reveal(el, instant ? 0 : Math.min(i++ * 115, 345), instant);
+    }
+    pending = pending.filter(el => el.classList.contains('is-pending'));
+  }
+  function schedule() { if (ready && !frame) frame = requestAnimationFrame(scan); }
+  function begin() {
+    clear();
+    document.documentElement.classList.toggle('deep-reveal', !motion.matches);
+    if (motion.matches) return;
+    const active = document.querySelector('.page.active');
+    if (!active) return;
+    pending = [...active.querySelectorAll(targets)];
+    pending.forEach(el => el.classList.add('scroll-reveal','is-pending'));
+    startY = window.scrollY; hasScrolled = false;
+    // Leave the cream canvas visible briefly, then introduce the first content.
+    startTimer = setTimeout(() => {ready = true; scan();}, 180);
+  }
+  window.addEventListener('scroll', () => {
+    if (Math.abs(window.scrollY - startY) > 3) hasScrolled = true;
+    schedule();
+  }, {passive:true});
+  window.addEventListener('resize', schedule, {passive:true});
+  document.addEventListener('program:pagechange', begin);
   document.addEventListener('focusin', e => {
-    let el = e.target.closest('.scroll-reveal.is-pending');
+    let el = e.target.closest('.scroll-reveal');
     while (el) {
-      reveal(el);
-      el = el.parentElement?.closest('.scroll-reveal.is-pending');
+      reveal(el, 0, true); el.classList.remove('is-revealed');
+      el = el.parentElement?.closest('.scroll-reveal');
     }
   });
-  // A motion preference change makes all remaining content immediately visible.
-  const stop = e => {
-    if (!e.matches) return;
-    observer.disconnect();
-    document.querySelectorAll('.scroll-reveal').forEach(el => el.classList.remove('is-pending','is-revealed'));
-  };
-  if (motion.addEventListener) motion.addEventListener('change', stop);
-  else if (motion.addListener) motion.addListener(stop);
+  // Clean up animation styles after entrance, retaining the visible item.
+  document.addEventListener('animationend', e => {
+    if (e.animationName === 'deep-scroll-in') {
+      e.target.classList.remove('is-revealed');
+      e.target.style.removeProperty('--reveal-delay');
+    }
+  });
+  // Respect accessibility preferences even if changed while the app is open.
+  const change = () => { if (motion.matches) { clear(); document.documentElement.classList.remove('deep-reveal'); } else begin(); };
+  if (motion.addEventListener) motion.addEventListener('change', change);
+  else if (motion.addListener) motion.addListener(change);
+  begin();
 })();

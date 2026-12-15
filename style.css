@@ -36,16 +36,24 @@
   .guest-list { columns: 1; }
 }
 
-/* Scroll reveals: progressive enhancement with accessible fallbacks. */
+/* A quiet canvas, then deliberate scroll-driven entrances. */
 @media (prefers-reduced-motion: no-preference) {
-  .scroll-reveal.is-pending { opacity: 0; translate: 0 16px; }
-  .scroll-reveal.is-revealed { animation: scroll-reveal-in 480ms cubic-bezier(.22,.61,.36,1) both; }
-  .scroll-reveal:focus-within { opacity: 1; translate: none; animation: none; }
-  @keyframes scroll-reveal-in {
-    from { opacity: 0; translate: 0 16px; }
-    to { opacity: 1; translate: 0 0; }
+  .deep-reveal .page.active { animation: none; }
+  .deep-reveal .hero { background: transparent; }
+  .scroll-reveal.is-pending { opacity: 0; pointer-events: none; }
+  .scroll-reveal.is-revealed {
+    animation: deep-scroll-in 900ms cubic-bezier(.19,1,.22,1) var(--reveal-delay,0ms) both;
+  }
+  .scroll-reveal:focus-within { opacity: 1; transform: none; animation: none; pointer-events: auto; }
+  @keyframes deep-scroll-in {
+    0% { opacity: 0; transform: translateY(48px); }
+    100% { opacity: 1; transform: translateY(0); }
   }
 }
+@media (prefers-reduced-motion: reduce) {
+  .page.active { animation: none; }
+  html { scroll-behavior: auto; }
+}
 @media print {
-  .scroll-reveal { opacity: 1 !important; translate: none !important; animation: none !important; }
+  .scroll-reveal { opacity: 1 !important; transform: none !important; animation: none !important; }
 }
