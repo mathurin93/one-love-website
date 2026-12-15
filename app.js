@@ -20,90 +20,98 @@ $('#photo-count').textContent=`${DATA.photos.length} photos`;$('#gallery-grid').
 const light=$('#lightbox');let photo=0,timer=null,lastFocus=null;function renderPhoto(){const n=DATA.photos[photo];$('#full-photo').src=asset(n);$('#full-photo').alt=`Birthday portrait ${photo+1}`;$('#light-counter').textContent=`${photo+1} / ${DATA.photos.length}`;}function move(d){photo=(photo+d+DATA.photos.length)%DATA.photos.length;renderPhoto()}function play(on){if(timer)clearInterval(timer);timer=on?setInterval(()=>move(1),3500):null;$('#play-toggle').innerHTML=`${svg(timer?'pause':'play')} ${timer?'Pause':'Play'} Slideshow`;}function openPhoto(i,auto=false){lastFocus=document.activeElement;photo=i;renderPhoto();if(!light.open)light.showModal();document.body.style.overflow='hidden';play(auto);$('#close-light').focus()}function closePhoto(){if(light.open)light.close()}light.addEventListener('close',()=>{play(false);document.body.style.overflow='';lastFocus?.focus()});$('#gallery-grid').addEventListener('click',e=>{let b=e.target.closest('[data-photo]');if(b)openPhoto(+b.dataset.photo)});$('#slideshow').addEventListener('click',()=>openPhoto(0,true));$('#prev-photo').addEventListener('click',()=>move(-1));$('#next-photo').addEventListener('click',()=>move(1));$('#close-light').addEventListener('click',closePhoto);$('#play-toggle').addEventListener('click',()=>play(!timer));document.addEventListener('keydown',e=>{if(light.open){if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)}});let startX=0;$('#full-photo').addEventListener('touchstart',e=>startX=e.changedTouches[0].screenX,{passive:true});$('#full-photo').addEventListener('touchend',e=>{let dx=e.changedTouches[0].screenX-startX;if(Math.abs(dx)>50)move(dx>0?-1:1)},{passive:true});
 let toastTimer;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.hidden=true,3200)}$('#share').addEventListener('click',async()=>{if(location.protocol==='file:'){toast('Upload the website to hosting first to share a public link.');return}const url=location.href.split('#')[0];try{if(navigator.share){await navigator.share({title:'One Love — Pauline at 65',url});}else if(navigator.clipboard){await navigator.clipboard.writeText(url);toast('Program link copied.')}else{window.prompt('Copy the program link:',url)}}catch(e){if(e.name!=='AbortError')window.prompt('Copy the program link:',url)}});
 
-/* Deep scroll reveal: keep content hidden until it reaches the viewing zone. */
+/* Automatic page entrance + progressive below-the-fold reveal. */
 (() => {
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  const targets = [
+  const selector = [
     '.hero-photo', '.hero-copy', '.welcome', '.quick-card', '.venue', '.closing',
     '.page-intro', '.summary-strip', '.timeline-row', '.menu-banner',
-    '.menu-card', '.menu-item', '.search-card', '.table-heading', '.table-button',
-    '.gallery-feature', '.gallery-heading', '.photo-button', '.footnote',
-    '.creator-inner', '.photo-credit'
+    '.menu-card > .eyebrow', '.menu-card > h2', '.menu-item', '.search-card',
+    '.table-heading', '.table-button', '.gallery-feature', '.gallery-heading',
+    '.photo-button', '.footnote', '.creator-inner', '.photo-credit'
   ].join(',');
-  let pending = [], frame = 0, startTimer = 0, startY = 0, hasScrolled = false;
-  let ready = false;
+  let pending = [], frame = 0;
   function clear() {
-    cancelAnimationFrame(frame); frame = 0; clearTimeout(startTimer);
-    document.querySelectorAll('.scroll-reveal').forEach(el => {
-      el.classList.remove('is-pending', 'is-revealed');
+    cancelAnimationFrame(frame); frame = 0; pending = [];
+    document.querySelectorAll('.reveal-waiting,.reveal-enter,.reveal-in').forEach(el => {
+      el.classList.remove('reveal-waiting','reveal-enter','reveal-in');
       el.style.removeProperty('--reveal-delay');
     });
-    pending = []; ready = false;
+  }
+  function bounds() {
+    const top = Math.max(0, document.querySelector('.topbar').getBoundingClientRect().bottom);
+    const bottom = Math.min(window.innerHeight, document.querySelector('.bottom-nav').getBoundingClientRect().top);
+    return {top, bottom};
   }
   function reveal(el, delay = 0, instant = false) {
-    if (!el.classList.contains('is-pending')) return;
-    el.style.setProperty('--reveal-delay', `${delay}ms`);
-    el.classList.remove('is-pending');
-    if (!instant) el.classList.add('is-revealed');
+    if (!el.classList.contains('reveal-waiting')) return;
+    el.classList.remove('reveal-waiting');
+    if (!instant) {
+      el.style.setProperty('--reveal-delay', `${delay}ms`);
+      el.classList.add('reveal-in');
+    }
   }
   function scan() {
     frame = 0;
-    if (!ready || motion.matches) return;
-    const vh = window.innerHeight;
-    const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
-    const bottom = Math.min(vh, nav.top);
-    const top = document.querySelector('.topbar').getBoundingClientRect().bottom;
-    const remaining = document.documentElement.scrollHeight - vh - window.scrollY;
-    // Initially reveal only the first portion of a page. After a scroll, wait
-    // until the item is well inside the usable screen, not at its bottom edge.
-    const cutoff = remaining <= 8 ? bottom : top + (bottom - top) * (hasScrolled ? .63 : .26);
-    const eligible = pending.filter(el => el.classList.contains('is-pending'))
-      .map(el => ({el, r: el.getBoundingClientRect()}))
-      .filter(({r}) => r.height > 0 && r.top <= cutoff + 1)
-      .sort((a,b) => a.r.top - b.r.top || a.r.left - b.r.left);
+    if (motion.matches) return;
+    const {top,bottom} = bounds();
+    const atEnd = document.documentElement.scrollHeight - window.innerHeight - window.scrollY < 12;
     let i = 0;
+    const eligible = pending.filter(el => el.classList.contains('reveal-waiting'))
+      .map(el => ({el, r: el.getBoundingClientRect()}))
+      .filter(({r}) => r.height > 0 && r.top <= bottom + (atEnd ? 100 : 75))
+      .sort((a,b) => a.r.top - b.r.top || a.r.left - b.r.left);
     for (const {el,r} of eligible) {
-      // Items already passed during a quick swipe should not animate offscreen.
-      const instant = r.bottom <= top;
-      reveal(el, instant ? 0 : Math.min(i++ * 115, 345), instant);
+      reveal(el, r.bottom <= top ? 0 : Math.min(i++ * 45, 135), r.bottom <= top);
     }
-    pending = pending.filter(el => el.classList.contains('is-pending'));
+    pending = pending.filter(el => el.classList.contains('reveal-waiting'));
   }
-  function schedule() { if (ready && !frame) frame = requestAnimationFrame(scan); }
+  function schedule() { if (pending.length && !frame) frame = requestAnimationFrame(scan); }
   function begin() {
     clear();
-    document.documentElement.classList.toggle('deep-reveal', !motion.matches);
     if (motion.matches) return;
     const active = document.querySelector('.page.active');
     if (!active) return;
-    pending = [...active.querySelectorAll(targets)];
-    pending.forEach(el => el.classList.add('scroll-reveal','is-pending'));
-    startY = window.scrollY; hasScrolled = false;
-    // Leave the cream canvas visible briefly, then introduce the first content.
-    startTimer = setTimeout(() => {ready = true; scan();}, 180);
-  }
-  window.addEventListener('scroll', () => {
-    if (Math.abs(window.scrollY - startY) > 3) hasScrolled = true;
+    const {top,bottom} = bounds();
+    let i = 0;
+    // Never hide anything in the first viewport. Its entrance starts immediately,
+    // at a readable opacity, without requiring the guest to move the screen.
+    for (const el of active.querySelectorAll(selector)) {
+      const r = el.getBoundingClientRect();
+      if (!r.height) continue;
+      if (r.top <= bottom + 75) {
+        if (r.bottom > top && r.top < bottom) {
+          el.style.setProperty('--reveal-delay', `${Math.min(i++ * 35, 105)}ms`);
+          el.classList.add('reveal-enter');
+        }
+      } else {
+        el.classList.add('reveal-waiting');
+        pending.push(el);
+      }
+    }
+    // Handle a font/image/layout change even before a user scrolls.
     schedule();
-  }, {passive:true});
+  }
+  window.addEventListener('scroll', schedule, {passive:true});
   window.addEventListener('resize', schedule, {passive:true});
+  window.addEventListener('load', schedule, {once:true});
+  document.fonts?.ready.then(schedule);
+  if ('ResizeObserver' in window) new ResizeObserver(schedule).observe(document.querySelector('main'));
   document.addEventListener('program:pagechange', begin);
   document.addEventListener('focusin', e => {
-    let el = e.target.closest('.scroll-reveal');
-    while (el) {
-      reveal(el, 0, true); el.classList.remove('is-revealed');
-      el = el.parentElement?.closest('.scroll-reveal');
+    const el = e.target.closest('.reveal-waiting,.reveal-enter,.reveal-in');
+    if (el) {
+      reveal(el, 0, true); el.classList.remove('reveal-enter','reveal-in');
+      el.style.removeProperty('--reveal-delay');
     }
   });
-  // Clean up animation styles after entrance, retaining the visible item.
   document.addEventListener('animationend', e => {
-    if (e.animationName === 'deep-scroll-in') {
-      e.target.classList.remove('is-revealed');
+    if (['page-content-in','scroll-content-in'].includes(e.animationName)) {
+      e.target.classList.remove('reveal-enter','reveal-in');
       e.target.style.removeProperty('--reveal-delay');
     }
   });
-  // Respect accessibility preferences even if changed while the app is open.
-  const change = () => { if (motion.matches) { clear(); document.documentElement.classList.remove('deep-reveal'); } else begin(); };
+  const change = () => { if (motion.matches) clear(); else begin(); };
   if (motion.addEventListener) motion.addEventListener('change', change);
   else if (motion.addListener) motion.addListener(change);
   begin();

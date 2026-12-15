@@ -36,24 +36,24 @@
   .guest-list { columns: 1; }
 }
 
-/* A quiet canvas, then deliberate scroll-driven entrances. */
+/* Automatic first-screen entrance; gentle reveal for later content. */
+.page.active { animation: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .deep-reveal .page.active { animation: none; }
-  .deep-reveal .hero { background: transparent; }
-  .scroll-reveal.is-pending { opacity: 0; pointer-events: none; }
-  .scroll-reveal.is-revealed {
-    animation: deep-scroll-in 900ms cubic-bezier(.19,1,.22,1) var(--reveal-delay,0ms) both;
+  .reveal-enter { animation: page-content-in 420ms ease-out var(--reveal-delay,0ms) both; }
+  .reveal-waiting { opacity: 0; }
+  .reveal-in { animation: scroll-content-in 520ms cubic-bezier(.22,.61,.36,1) var(--reveal-delay,0ms) both; }
+  .reveal-waiting:focus-within, .reveal-enter:focus-within, .reveal-in:focus-within {
+    opacity: 1; transform: none; animation: none;
   }
-  .scroll-reveal:focus-within { opacity: 1; transform: none; animation: none; pointer-events: auto; }
-  @keyframes deep-scroll-in {
-    0% { opacity: 0; transform: translateY(48px); }
-    100% { opacity: 1; transform: translateY(0); }
+  @keyframes page-content-in {
+    from { opacity: .8; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes scroll-content-in {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .page.active { animation: none; }
-  html { scroll-behavior: auto; }
-}
-@media print {
-  .scroll-reveal { opacity: 1 !important; transform: none !important; animation: none !important; }
+@media print, (prefers-reduced-motion: reduce) {
+  .reveal-waiting,.reveal-enter,.reveal-in { opacity: 1 !important; transform: none !important; animation: none !important; }
 }
