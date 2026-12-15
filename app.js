@@ -19,3 +19,54 @@ $('#table-grid').innerHTML=tableKeys().map(n=>`<button class="table-button ${n==
 $('#photo-count').textContent=`${DATA.photos.length} photos`;$('#gallery-grid').innerHTML=DATA.photos.map((n,i)=>`<button class="photo-button" data-photo="${i}" aria-label="View portrait ${i+1}"><img loading="lazy" src="${asset(n)}" alt="Birthday portrait ${i+1}"><span class="zoom">${svg('zoom')}</span></button>`).join('');
 const light=$('#lightbox');let photo=0,timer=null,lastFocus=null;function renderPhoto(){const n=DATA.photos[photo];$('#full-photo').src=asset(n);$('#full-photo').alt=`Birthday portrait ${photo+1}`;$('#light-counter').textContent=`${photo+1} / ${DATA.photos.length}`;}function move(d){photo=(photo+d+DATA.photos.length)%DATA.photos.length;renderPhoto()}function play(on){if(timer)clearInterval(timer);timer=on?setInterval(()=>move(1),3500):null;$('#play-toggle').innerHTML=`${svg(timer?'pause':'play')} ${timer?'Pause':'Play'} Slideshow`;}function openPhoto(i,auto=false){lastFocus=document.activeElement;photo=i;renderPhoto();if(!light.open)light.showModal();document.body.style.overflow='hidden';play(auto);$('#close-light').focus()}function closePhoto(){if(light.open)light.close()}light.addEventListener('close',()=>{play(false);document.body.style.overflow='';lastFocus?.focus()});$('#gallery-grid').addEventListener('click',e=>{let b=e.target.closest('[data-photo]');if(b)openPhoto(+b.dataset.photo)});$('#slideshow').addEventListener('click',()=>openPhoto(0,true));$('#prev-photo').addEventListener('click',()=>move(-1));$('#next-photo').addEventListener('click',()=>move(1));$('#close-light').addEventListener('click',closePhoto);$('#play-toggle').addEventListener('click',()=>play(!timer));document.addEventListener('keydown',e=>{if(light.open){if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)}});let startX=0;$('#full-photo').addEventListener('touchstart',e=>startX=e.changedTouches[0].screenX,{passive:true});$('#full-photo').addEventListener('touchend',e=>{let dx=e.changedTouches[0].screenX-startX;if(Math.abs(dx)>50)move(dx>0?-1:1)},{passive:true});
 let toastTimer;function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.hidden=true,3200)}$('#share').addEventListener('click',async()=>{if(location.protocol==='file:'){toast('Upload the website to hosting first to share a public link.');return}const url=location.href.split('#')[0];try{if(navigator.share){await navigator.share({title:'One Love — Pauline at 65',url});}else if(navigator.clipboard){await navigator.clipboard.writeText(url);toast('Program link copied.')}else{window.prompt('Copy the program link:',url)}}catch(e){if(e.name!=='AbortError')window.prompt('Copy the program link:',url)}});
+
+
+/* Reveal individual items as guests scroll. No framework required. */
+(() => {
+  if (!('IntersectionObserver' in window)) return;
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (motion.matches) return;
+  const targets = [
+    '.hero', '.welcome', '.quick-card', '.venue', '.closing',
+    '.page-intro', '.summary-strip', '.timeline-row',
+    '.menu-banner', '.menu-card', '.menu-item',
+    '.search-card', '.table-heading', '.table-button',
+    '.gallery-feature', '.gallery-heading', '.photo-button',
+    '.footnote', '.creator-credit'
+  ].join(',');
+  const observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      reveal(entry.target);
+    }
+  }, { threshold: 0, rootMargin: '0px 0px -24px 0px' });
+  function reveal(el) {
+    if (!el.classList.contains('is-pending')) return;
+    el.classList.remove('is-pending');
+    el.classList.add('is-revealed');
+    observer.unobserve(el);
+    el.addEventListener('animationend', () => el.classList.remove('is-revealed'), {once:true});
+  }
+  // Keep nested items independently animated without a parent fade masking them.
+  document.querySelectorAll(targets).forEach(el => {
+    if (el.matches('.menu-card') && el.querySelector('.menu-item')) return;
+    el.classList.add('scroll-reveal', 'is-pending');
+    observer.observe(el);
+  });
+  // Keyboard navigation must never leave a focused control invisible.
+  document.addEventListener('focusin', e => {
+    let el = e.target.closest('.scroll-reveal.is-pending');
+    while (el) {
+      reveal(el);
+      el = el.parentElement?.closest('.scroll-reveal.is-pending');
+    }
+  });
+  // A motion preference change makes all remaining content immediately visible.
+  const stop = e => {
+    if (!e.matches) return;
+    observer.disconnect();
+    document.querySelectorAll('.scroll-reveal').forEach(el => el.classList.remove('is-pending','is-revealed'));
+  };
+  if (motion.addEventListener) motion.addEventListener('change', stop);
+  else if (motion.addListener) motion.addListener(stop);
+})();
