@@ -57,3 +57,15 @@
 @media print, (prefers-reduced-motion: reduce) {
   .reveal-waiting,.reveal-enter,.reveal-in { opacity: 1 !important; transform: none !important; animation: none !important; }
 }
+
+/* Compact copyright signature */
+.app-copyright{margin:24px auto 0;padding:0 8px;text-align:center;color:var(--muted)}
+.copyright-ornament{display:flex;align-items:center;justify-content:center;gap:8px;margin:0 auto 7px;color:var(--gold);font-size:10px;line-height:1;}
+.copyright-ornament::before,.copyright-ornament::after{content:"";width:24px;height:1px;background:linear-gradient(90deg,transparent,#b38b4a)}
+.copyright-ornament::after{transform:scaleX(-1)}
+.app-copyright p{margin:0;font-size:12px;line-height:1.6;font-weight:400;}
+.app-copyright strong{font-weight:600;color:#6c4733}
+.copyright-dot{margin:0 6px;color:#9a7442}
+.copyright-rights{display:inline-block}
+@media(max-width:350px){.copyright-dot{display:none}.copyright-rights{display:block}}
+
